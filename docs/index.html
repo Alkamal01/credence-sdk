@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credence API Documentation</title>
+    <link rel="stylesheet" type="text/css" href="https://unpkg.com/swagger-ui-dist@5.10.3/swagger-ui.css" />
+    <style>
+        html {
+            box-sizing: border-box;
+            overflow: -moz-scrollbars-vertical;
+            overflow-y: scroll;
+        }
+        *, *:before, *:after {
+            box-sizing: inherit;
+        }
+        body {
+            margin:0;
+            background: #fafafa;
+        }
+        .swagger-ui .topbar {
+            background-color: #1f2937;
+        }
+        .swagger-ui .topbar .download-url-wrapper .select-label {
+            color: #ffffff;
+        }
+        .swagger-ui .topbar .download-url-wrapper input[type=text] {
+            border: 2px solid #3b82f6;
+        }
+        .swagger-ui .topbar .download-url-wrapper .download-url-button {
+            background: #3b82f6;
+            color: #ffffff;
+            border: 2px solid #3b82f6;
+        }
+        .swagger-ui .info .title {
+            color: #1f2937;
+        }
+        .swagger-ui .scheme-container {
+            background: #ffffff;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 2.5rem;
+            font-weight: 300;
+        }
+        .header p {
+            margin: 0.5rem 0 0 0;
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+        .quick-links {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .quick-links h3 {
+            margin-top: 0;
+            color: #1f2937;
+        }
+        .quick-links ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+        }
+        .quick-links li {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 1rem;
+        }
+        .quick-links a {
+            color: #3b82f6;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .quick-links a:hover {
+            text-decoration: underline;
+        }
+        .quick-links .description {
+            color: #64748b;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        #swagger-ui {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <h1>Credence API</h1>
+            <p>Identity Verification and Trust Scoring Platform</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="quick-links">
+            <h3>🚀 Quick Start</h3>
+            <ul>
+                <li>
+                    <a href="#section/Authentication">Authentication Guide</a>
+                    <div class="description">Learn how to authenticate with API keys and bearer tokens</div>
+                </li>
+                <li>
+                    <a href="#tag/Verification">Verification Flow</a>
+                    <div class="description">Complete identity verification process</div>
+                </li>
+                <li>
+                    <a href="#section/Real-time-Events">Real-time Events</a>
+                    <div class="description">Subscribe to verification status updates</div>
+                </li>
+                <li>
+                    <a href="#tag/AI-Insights">AI Insights</a>
+                    <div class="description">AI-powered fraud detection and risk analysis</div>
+                </li>
+                <li>
+                    <a href="https://github.com/credence/credence-sdk">SDK Documentation</a>
+                    <div class="description">TypeScript/JavaScript SDK for easy integration</div>
+                </li>
+                <li>
+                    <a href="mailto:support@credence.xyz">Get Support</a>
+                    <div class="description">Contact our team for help and questions</div>
+                </li>
+            </ul>
+        </div>
+
+        <div id="swagger-ui"></div>
+    </div>
+
+    <script src="https://unpkg.com/swagger-ui-dist@5.10.3/swagger-ui-bundle.js"></script>
+    <script src="https://unpkg.com/swagger-ui-dist@5.10.3/swagger-ui-standalone-preset.js"></script>
+    <script>
+        window.onload = function() {
+            // Begin Swagger UI call region
+            const ui = SwaggerUIBundle({
+                url: './openapi.yaml',
+                dom_id: '#swagger-ui',
+                deepLinking: true,
+                presets: [
+                    SwaggerUIBundle.presets.apis,
+                    SwaggerUIStandalonePreset
+                ],
+                plugins: [
+                    SwaggerUIBundle.plugins.DownloadUrl
+                ],
+                layout: "StandaloneLayout",
+                defaultModelsExpandDepth: 1,
+                defaultModelExpandDepth: 1,
+                docExpansion: "list",
+                filter: true,
+                showExtensions: true,
+                showCommonExtensions: true,
+                tryItOutEnabled: true,
+                requestInterceptor: function(request) {
+                    // Add custom headers or modify requests here
+                    console.log('API Request:', request);
+                    return request;
+                },
+                responseInterceptor: function(response) {
+                    // Handle responses here
+                    console.log('API Response:', response);
+                    return response;
+                },
+                onComplete: function() {
+                    console.log('Swagger UI loaded successfully');
+                },
+                validatorUrl: null, // Disable validator badge
+                supportedSubmitMethods: ['get', 'post', 'put', 'delete', 'patch'],
+                oauth2RedirectUrl: window.location.origin + '/oauth2-redirect.html'
+            });
+            // End Swagger UI call region
+
+            window.ui = ui;
+
+            // Add custom styling after UI loads
+            setTimeout(() => {
+                // Hide the Swagger UI topbar if desired
+                const topbar = document.querySelector('.swagger-ui .topbar');
+                if (topbar) {
+                    topbar.style.display = 'none';
+                }
+
+                // Add environment selector
+                addEnvironmentSelector();
+            }, 1000);
+        };
+
+        function addEnvironmentSelector() {
+            const infoSection = document.querySelector('.swagger-ui .info');
+            if (infoSection && !document.querySelector('.environment-selector')) {
+                const envSelector = document.createElement('div');
+                envSelector.className = 'environment-selector';
+                envSelector.innerHTML = `
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem; margin: 1rem 0;">
+                        <h4 style="margin: 0 0 0.5rem 0; color: #1f2937;">🌍 Environment</h4>
+                        <select id="env-select" style="padding: 0.5rem; border: 1px solid #d1d5db; border-radius: 4px; background: white;">
+                            <option value="https://sandbox.api.credence.xyz/v1">Sandbox (Recommended for testing)</option>
+                            <option value="https://api.credence.xyz/v1">Production</option>
+                        </select>
+                        <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem; color: #64748b;">
+                            💡 Use sandbox environment for development and testing
+                        </p>
+                    </div>
+                `;
+                infoSection.appendChild(envSelector);
+
+                // Handle environment changes
+                document.getElementById('env-select').addEventListener('change', function(e) {
+                    const newUrl = e.target.value;
+                    // Update the servers in the spec
+                    if (window.ui && window.ui.specActions) {
+                        window.ui.specActions.updateSpec({
+                            ...window.ui.getState().spec.json,
+                            servers: [{ url: newUrl, description: e.target.selectedOptions[0].text }]
+                        });
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

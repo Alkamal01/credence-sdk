@@ -1,0 +1,1197 @@
+openapi: 3.0.3
+info:
+  title: Credence API
+  description: |
+    Identity verification and trust scoring platform API.
+    
+    ## Authentication
+    
+    The Credence API uses two authentication methods:
+    
+    - **API Key** (Server-side): Use `x-api-key` header for server-to-server calls
+    - **Bearer Token** (Client-side): Use `Authorization: Bearer <clientToken>` for client applications
+    
+    ## Base URLs
+    
+    - **Production**: `https://api.credence.xyz/v1`
+    - **Sandbox**: `https://sandbox.api.credence.xyz/v1`
+    
+    ## Rate Limiting
+    
+    API requests are rate limited. When you exceed the rate limit, you'll receive a `429 Too Many Requests` response.
+    
+  version: 1.0.0
+  contact:
+    name: Credence Support
+    email: support@credence.xyz
+    url: https://docs.credence.xyz
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.credence.xyz/v1
+    description: Production server
+  - url: https://sandbox.api.credence.xyz/v1
+    description: Sandbox server
+
+security:
+  - ApiKeyAuth: []
+  - BearerAuth: []
+
+paths:
+  /verification/init:
+    post:
+      summary: Initialize verification session
+      description: |
+        Creates a new verification session and returns a client token for subsequent operations.
+        This endpoint is typically called by your server to start a verification flow.
+      operationId: initVerification
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitVerificationPayload'
+            examples:
+              banking:
+                summary: Banking verification
+                value:
+                  userId: "user-123"
+                  rulesProfile: "banking"
+                  metadata:
+                    customerType: "premium"
+                    riskLevel: "low"
+                  callbackUrl: "https://your-app.com/webhook"
+                  expiresAt: "2024-12-31T23:59:59Z"
+              marketplace:
+                summary: Marketplace verification
+                value:
+                  userId: "seller-456"
+                  rulesProfile: "marketplace"
+                  callbackUrl: "https://your-app.com/webhook"
+      responses:
+        '201':
+          description: Verification session created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InitVerificationResponse'
+              example:
+                id: "ver_1234567890abcdef"
+                clientToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                status: "pending"
+                expiresAt: "2024-12-31T23:59:59Z"
+                createdAt: "2024-01-01T00:00:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimit'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /verification/{id}:
+    get:
+      summary: Get verification status
+      description: Retrieve the current status and details of a verification session.
+      operationId: getVerificationStatus
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      responses:
+        '200':
+          description: Verification status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationStatus'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/{id}/biometric:
+    post:
+      summary: Upload biometric data
+      description: |
+        Upload biometric data (selfie, liveness check, voice sample, or fingerprint) 
+        for verification. Supports both file uploads and base64 encoded data.
+      operationId: uploadBiometric
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - type
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The biometric file (image, audio, etc.)
+                type:
+                  $ref: '#/components/schemas/BiometricType'
+                deviceFingerprint:
+                  $ref: '#/components/schemas/DeviceFingerprint'
+                signedAttestation:
+                  type: string
+                  description: Cryptographic attestation of the biometric capture
+          application/json:
+            schema:
+              type: object
+              required:
+                - data
+                - type
+              properties:
+                data:
+                  type: string
+                  format: base64
+                  description: Base64 encoded biometric data
+                type:
+                  $ref: '#/components/schemas/BiometricType'
+                deviceFingerprint:
+                  $ref: '#/components/schemas/DeviceFingerprint'
+                signedAttestation:
+                  type: string
+      responses:
+        '200':
+          description: Biometric data uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Biometric data processed successfully"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /verification/{id}/device:
+    post:
+      summary: Upload device fingerprint
+      description: Submit device fingerprinting data for fraud detection and device verification.
+      operationId: uploadDeviceFingerprint
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceFingerprint'
+      responses:
+        '200':
+          description: Device fingerprint uploaded successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/{id}/address:
+    post:
+      summary: Upload address verification document
+      description: |
+        Upload address verification documents such as utility bills, bank statements, 
+        lease agreements, or government documents. Can include extracted data or just the document.
+      operationId: uploadAddress
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - type
+              properties:
+                type:
+                  type: string
+                  enum: [utility_bill, bank_statement, lease_agreement, government_document]
+                file:
+                  type: string
+                  format: binary
+                  description: The address verification document
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressUploadPayload'
+      responses:
+        '200':
+          description: Address document uploaded successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/{id}/microtx/init:
+    post:
+      summary: Initialize micro-transaction
+      description: |
+        Initialize a micro-transaction for blockchain-based verification. 
+        Returns transaction details that the user needs to complete.
+      operationId: initMicroTx
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MicroTxInitPayload'
+      responses:
+        '201':
+          description: Micro-transaction initialized successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MicroTxInitResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/{id}/microtx/{txId}:
+    get:
+      summary: Check micro-transaction status
+      description: Check the status of a previously initialized micro-transaction.
+      operationId: checkMicroTx
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+        - name: txId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The transaction ID returned from micro-transaction initialization
+      responses:
+        '200':
+          description: Micro-transaction status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MicroTxStatus'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/{id}/referee:
+    post:
+      summary: Invite referee
+      description: |
+        Send an invitation to a referee for identity verification. 
+        This is typically used for additional verification layers.
+      operationId: inviteReferee
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefereeInvitePayload'
+      responses:
+        '200':
+          description: Referee invitation sent successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/{id}/trust-score:
+    get:
+      summary: Get trust score
+      description: |
+        Retrieve the calculated trust score for a verification session, 
+        including contributing factors and confidence metrics.
+      operationId: getTrustScore
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      responses:
+        '200':
+          description: Trust score retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrustScoreResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/{id}/sync:
+    post:
+      summary: Sync offline data
+      description: |
+        Synchronize offline captured data with the server. Used for offline-first 
+        applications that queue actions when connectivity is poor.
+      operationId: syncOffline
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncOfflinePayload'
+      responses:
+        '200':
+          description: Offline data synchronized successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/search:
+    get:
+      summary: Search verifications
+      description: |
+        Search and filter verification sessions. Supports pagination and various filter criteria.
+        This endpoint is typically used by server applications for administrative purposes.
+      operationId: searchVerifications
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: userId
+          in: query
+          schema:
+            type: string
+          description: Filter by user ID
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, in_progress, completed, failed, expired]
+          description: Filter by verification status
+        - name: createdAfter
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter verifications created after this date
+        - name: createdBefore
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter verifications created before this date
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Number of results to return
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of results to skip
+      responses:
+        '200':
+          description: Search results retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchVerificationsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /verification/{id}/insights:
+    get:
+      summary: Get AI insights
+      description: |
+        Retrieve AI-powered fraud detection insights and risk analysis for a verification session.
+        This endpoint provides advanced analytics and recommendations.
+      operationId: getAIInsights
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      responses:
+        '200':
+          description: AI insights retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIInsightsResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /events/stream:
+    get:
+      summary: Real-time event stream
+      description: |
+        Server-Sent Events (SSE) endpoint for real-time updates on verification status changes,
+        trust score updates, and other events. Use this for real-time UI updates.
+      operationId: getEventStream
+      parameters:
+        - name: verificationId
+          in: query
+          schema:
+            type: string
+          description: Filter events for a specific verification ID
+        - name: eventTypes
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [verification.updated, trustscore.updated]
+          style: form
+          explode: false
+          description: Filter for specific event types
+      responses:
+        '200':
+          description: Event stream established
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Server-Sent Events stream
+              example: |
+                event: verification.updated
+                data: {"id": "ver_123", "status": "completed", "timestamp": "2024-01-01T12:00:00Z"}
+                
+                event: trustscore.updated
+                data: {"id": "ver_123", "score": 85, "timestamp": "2024-01-01T12:01:00Z"}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: API key for server-to-server authentication
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token for client authentication (obtained from /verification/init)
+
+  parameters:
+    VerificationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^ver_[a-zA-Z0-9]{16}$'
+      description: The verification session ID
+      example: "ver_1234567890abcdef"
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid parameters or payload
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "INVALID_PAYLOAD"
+            message: "The request payload is invalid"
+            details:
+              - field: "userId"
+                code: "REQUIRED"
+                message: "userId is required"
+
+    Unauthorized:
+      description: Unauthorized - invalid or missing authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "UNAUTHORIZED"
+            message: "Invalid or missing authentication credentials"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "NOT_FOUND"
+            message: "Verification session not found"
+
+    RateLimit:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Number of seconds to wait before retrying
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "RATE_LIMIT_EXCEEDED"
+            message: "Too many requests. Please try again later."
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "INTERNAL_ERROR"
+            message: "An unexpected error occurred"
+
+  schemas:
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Error code for programmatic handling
+          example: "INVALID_PAYLOAD"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "The request payload is invalid"
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+          description: Additional error details
+        statusCode:
+          type: integer
+          description: HTTP status code
+          example: 400
+
+    ErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+          description: The field that caused the error
+          example: "userId"
+        code:
+          type: string
+          description: Specific error code for this field
+          example: "REQUIRED"
+        message:
+          type: string
+          description: Human-readable error message for this field
+          example: "userId is required"
+
+    InitVerificationPayload:
+      type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type: string
+          description: Unique identifier for the user
+          example: "user-123"
+        rulesProfile:
+          $ref: '#/components/schemas/RulesProfile'
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Additional metadata for the verification
+          example:
+            customerType: "premium"
+            riskLevel: "low"
+        callbackUrl:
+          type: string
+          format: uri
+          description: Webhook URL for status updates
+          example: "https://your-app.com/webhook"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the verification session expires
+          example: "2024-12-31T23:59:59Z"
+
+    InitVerificationResponse:
+      type: object
+      required:
+        - id
+        - clientToken
+        - status
+        - expiresAt
+        - createdAt
+      properties:
+        id:
+          type: string
+          description: Unique verification session ID
+          example: "ver_1234567890abcdef"
+        clientToken:
+          type: string
+          description: JWT token for client-side operations
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        status:
+          type: string
+          enum: [pending, in_progress, completed, failed, expired]
+          description: Current verification status
+          example: "pending"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the verification session expires
+          example: "2024-12-31T23:59:59Z"
+        createdAt:
+          type: string
+          format: date-time
+          description: When the verification session was created
+          example: "2024-01-01T00:00:00Z"
+
+    VerificationStatus:
+      type: object
+      required:
+        - id
+        - status
+        - completedSteps
+        - requiredSteps
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          description: Verification session ID
+          example: "ver_1234567890abcdef"
+        status:
+          type: string
+          enum: [pending, in_progress, completed, failed, expired]
+          description: Current verification status
+          example: "in_progress"
+        completedSteps:
+          type: array
+          items:
+            type: string
+          description: List of completed verification steps
+          example: ["biometric", "device_fingerprint"]
+        requiredSteps:
+          type: array
+          items:
+            type: string
+          description: List of required verification steps
+          example: ["biometric", "device_fingerprint", "address", "microtx"]
+        trustScore:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Current trust score (0-100)
+          example: 85
+        createdAt:
+          type: string
+          format: date-time
+          description: When the verification was created
+          example: "2024-01-01T00:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the verification was last updated
+          example: "2024-01-01T12:00:00Z"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the verification expires
+          example: "2024-12-31T23:59:59Z"
+
+    RulesProfile:
+      type: string
+      enum: [banking, marketplace, micro-lending]
+      description: Verification rules profile that determines required steps
+      example: "banking"
+
+    BiometricType:
+      type: string
+      enum: [selfie, liveness, voice, fingerprint]
+      description: Type of biometric data
+      example: "selfie"
+
+    DeviceFingerprint:
+      type: object
+      required:
+        - userAgent
+        - screenResolution
+        - timezone
+        - language
+        - platform
+      properties:
+        userAgent:
+          type: string
+          description: Browser user agent string
+          example: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        screenResolution:
+          type: string
+          description: Screen resolution
+          example: "1920x1080"
+        timezone:
+          type: string
+          description: User's timezone
+          example: "America/New_York"
+        language:
+          type: string
+          description: Browser language
+          example: "en-US"
+        platform:
+          type: string
+          description: Operating system platform
+          example: "Win32"
+        hardwareConcurrency:
+          type: integer
+          description: Number of CPU cores
+          example: 8
+        deviceMemory:
+          type: number
+          description: Device memory in GB
+          example: 8
+        colorDepth:
+          type: integer
+          description: Color depth of the display
+          example: 24
+        pixelRatio:
+          type: number
+          description: Device pixel ratio
+          example: 1
+        touchSupport:
+          type: boolean
+          description: Whether the device supports touch
+          example: false
+        webglVendor:
+          type: string
+          description: WebGL vendor information
+          example: "Google Inc. (Intel)"
+        webglRenderer:
+          type: string
+          description: WebGL renderer information
+          example: "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)"
+        audioFingerprint:
+          type: string
+          description: Audio context fingerprint
+          example: "124.04344968475198"
+        canvasFingerprint:
+          type: string
+          description: Canvas fingerprint hash
+          example: "a1b2c3d4e5f6"
+        fontsFingerprint:
+          type: string
+          description: Available fonts fingerprint
+          example: "Arial,Helvetica,Times New Roman,..."
+
+    AddressUploadPayload:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum: [utility_bill, bank_statement, lease_agreement, government_document]
+          description: Type of address verification document
+          example: "utility_bill"
+        file:
+          type: string
+          format: binary
+          description: The document file (when using multipart/form-data)
+        extractedData:
+          type: object
+          description: Pre-extracted data from the document
+          properties:
+            fullName:
+              type: string
+              example: "John Doe"
+            address:
+              type: string
+              example: "123 Main St"
+            city:
+              type: string
+              example: "New York"
+            state:
+              type: string
+              example: "NY"
+            postalCode:
+              type: string
+              example: "10001"
+            country:
+              type: string
+              example: "US"
+            documentDate:
+              type: string
+              format: date
+              example: "2024-01-15"
+
+    MicroTxInitPayload:
+      type: object
+      required:
+        - walletAddress
+        - blockchain
+      properties:
+        walletAddress:
+          type: string
+          description: User's wallet address
+          example: "0x742d35Cc6634C0532925a3b8D4C9db96590c6C87"
+        blockchain:
+          type: string
+          enum: [ethereum, polygon, bsc, arbitrum]
+          description: Blockchain network to use
+          example: "ethereum"
+        amount:
+          type: string
+          description: Transaction amount in wei or smallest unit
+          example: "1000000000000000"
+
+    MicroTxInitResponse:
+      type: object
+      required:
+        - txId
+        - toAddress
+        - amount
+        - blockchain
+        - expiresAt
+      properties:
+        txId:
+          type: string
+          description: Unique transaction ID
+          example: "tx_1234567890abcdef"
+        toAddress:
+          type: string
+          description: Address to send the transaction to
+          example: "0x1234567890123456789012345678901234567890"
+        amount:
+          type: string
+          description: Exact amount to send in wei
+          example: "1000000000000000"
+        blockchain:
+          type: string
+          description: Blockchain network
+          example: "ethereum"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the transaction request expires
+          example: "2024-01-01T01:00:00Z"
+
+    MicroTxStatus:
+      type: object
+      required:
+        - txId
+        - status
+      properties:
+        txId:
+          type: string
+          description: Transaction ID
+          example: "tx_1234567890abcdef"
+        status:
+          type: string
+          enum: [pending, confirmed, failed, expired]
+          description: Transaction status
+          example: "confirmed"
+        transactionHash:
+          type: string
+          description: Blockchain transaction hash
+          example: "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
+        confirmations:
+          type: integer
+          description: Number of blockchain confirmations
+          example: 12
+        verifiedAt:
+          type: string
+          format: date-time
+          description: When the transaction was verified
+          example: "2024-01-01T00:05:00Z"
+
+    RefereeInvitePayload:
+      type: object
+      required:
+        - email
+        - relationship
+      properties:
+        email:
+          type: string
+          format: email
+          description: Referee's email address
+          example: "referee@example.com"
+        name:
+          type: string
+          description: Referee's full name
+          example: "Jane Smith"
+        relationship:
+          type: string
+          description: Relationship to the user being verified
+          example: "colleague"
+        message:
+          type: string
+          description: Custom message to include in the invitation
+          example: "Please help verify John's identity for our banking application."
+
+    TrustScoreResponse:
+      type: object
+      required:
+        - score
+        - factors
+        - lastUpdated
+        - version
+      properties:
+        score:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Overall trust score (0-100)
+          example: 85
+        factors:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrustScoreFactor'
+          description: Individual factors contributing to the score
+        lastUpdated:
+          type: string
+          format: date-time
+          description: When the score was last calculated
+          example: "2024-01-01T12:00:00Z"
+        version:
+          type: string
+          description: Trust score algorithm version
+          example: "v2.1"
+
+    TrustScoreFactor:
+      type: object
+      required:
+        - type
+        - weight
+        - value
+        - description
+      properties:
+        type:
+          type: string
+          description: Type of trust factor
+          example: "biometric_quality"
+        weight:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Weight of this factor in the overall score
+          example: 0.3
+        value:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Score for this specific factor
+          example: 92
+        description:
+          type: string
+          description: Human-readable description of the factor
+          example: "Quality and authenticity of biometric data"
+
+    SearchVerificationsResponse:
+      type: object
+      required:
+        - verifications
+        - total
+        - limit
+        - offset
+      properties:
+        verifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerificationStatus'
+          description: Array of verification sessions
+        total:
+          type: integer
+          description: Total number of verifications matching the query
+          example: 150
+        limit:
+          type: integer
+          description: Number of results returned
+          example: 20
+        offset:
+          type: integer
+          description: Number of results skipped
+          example: 0
+
+    SyncOfflinePayload:
+      type: object
+      required:
+        - attestationsQueue
+      properties:
+        attestationsQueue:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueuedAction'
+          description: Array of queued actions to sync
+
+    QueuedAction:
+      type: object
+      required:
+        - id
+        - method
+        - url
+        - payload
+        - timestamp
+        - retryCount
+        - maxRetries
+      properties:
+        id:
+          type: string
+          description: Unique action ID
+          example: "action_1234567890"
+        method:
+          type: string
+          enum: [GET, POST, PUT, DELETE, PATCH]
+          description: HTTP method
+          example: "POST"
+        url:
+          type: string
+          description: Relative URL for the action
+          example: "/verification/ver_123/biometric"
+        payload:
+          type: object
+          description: Request payload
+          additionalProperties: true
+        timestamp:
+          type: integer
+          description: Unix timestamp when action was queued
+          example: 1704067200
+        retryCount:
+          type: integer
+          description: Number of retry attempts
+          example: 0
+        maxRetries:
+          type: integer
+          description: Maximum number of retries allowed
+          example: 3
+
+    AIInsightsResponse:
+      type: object
+      required:
+        - riskScore
+        - fraudSignals
+        - recommendations
+        - confidence
+      properties:
+        riskScore:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: AI-calculated risk score (0 = low risk, 100 = high risk)
+          example: 15
+        fraudSignals:
+          type: array
+          items:
+            $ref: '#/components/schemas/FraudSignal'
+          description: Detected fraud indicators
+        recommendations:
+          type: array
+          items:
+            type: string
+          description: AI-generated recommendations
+          example:
+            - "Request additional identity document"
+            - "Consider manual review for high-value transactions"
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Confidence level in the AI analysis
+          example: 0.92
+
+    FraudSignal:
+      type: object
+      required:
+        - type
+        - severity
+        - description
+        - evidence
+      properties:
+        type:
+          type: string
+          description: Type of fraud signal
+          example: "device_spoofing"
+        severity:
+          type: string
+          enum: [low, medium, high]
+          description: Severity level of the signal
+          example: "medium"
+        description:
+          type: string
+          description: Human-readable description of the signal
+          example: "Device fingerprint indicates potential spoofing"
+        evidence:
+          type: object
+          additionalProperties: true
+          description: Supporting evidence for the signal
+          example:
+            inconsistent_timezone: true
+            suspicious_user_agent: "HeadlessChrome"
+
+    CredenceEvent:
+      type: object
+      required:
+        - type
+        - data
+        - timestamp
+      properties:
+        type:
+          type: string
+          enum: [verification.updated, trustscore.updated]
+          description: Event type
+          example: "verification.updated"
+        data:
+          type: object
+          additionalProperties: true
+          description: Event data payload
+          example:
+            id: "ver_1234567890abcdef"
+            status: "completed"
+            trustScore: 85
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event occurred
+          example: "2024-01-01T12:00:00Z"
+
+tags:
+  - name: Verification
+    description: Core verification session management
+  - name: Biometric
+    description: Biometric data upload and processing
+  - name: Device
+    description: Device fingerprinting and fraud detection
+  - name: Address
+    description: Address verification document processing
+  - name: Blockchain
+    description: Micro-transaction verification
+  - name: Trust Score
+    description: Trust scoring and risk assessment
+  - name: AI Insights
+    description: AI-powered fraud detection and analysis
+  - name: Events
+    description: Real-time event streaming
+  - name: Offline
+    description: Offline-first synchronization
