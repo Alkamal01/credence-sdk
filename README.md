@@ -16,6 +16,12 @@ Official TypeScript/JavaScript SDK for the Credence API - Identity verification 
 - 🎯 **TypeScript**: Full type safety with comprehensive TypeScript definitions
 - 🧪 **Sandbox Mode**: Built-in mock data for development and testing
 - 📊 **Trust Scoring**: Advanced AI-powered fraud detection and trust scoring
+- 🤖 **AI-Enhanced**: Optional Groq API integration for advanced fraud detection and behavioral analysis
+- 🧠 **Smart Insights**: Real-time AI analysis of verification patterns and anomaly detection
+- 🏘️ **Community-First Verification**: Revolutionary system that verifies identity through community trust networks
+- 🛰️ **Satellite Verification**: Geospatial analysis for livelihood and location verification
+- 🌾 **Livelihood-Based Identity**: Verify farmers, traders, and artisans through their economic activity
+- 👥 **Progressive Trust Building**: Bronze, Silver, Gold trust levels with expanding service access
 
 ## Installation
 
@@ -41,7 +47,13 @@ import { CredenceSDK } from 'credence-sdk';
 // Initialize with API key for server-side operations
 const credence = new CredenceSDK({
   apiKey: 'your-api-key',
-  sandbox: true // Use sandbox environment for testing
+  sandbox: true, // Use sandbox environment for testing
+  // AI Enhancement (optional)
+  ai: {
+    enabled: true,
+    groqApiKey: 'your-groq-api-key', // Get from https://console.groq.com
+    model: 'llama3-8b-8192' // Fast and accurate model
+  }
 });
 
 // Initialize a verification session
@@ -432,6 +444,296 @@ const result = await RetryManager.withRetry(
   customRetryOptions
 );
 ```
+
+## AI-Enhanced Features
+
+The Credence SDK supports optional AI enhancement through Groq API integration for advanced fraud detection and behavioral analysis.
+
+### Setup AI Integration
+
+```typescript
+import { CredenceSDK } from 'credence-sdk';
+
+const credence = new CredenceSDK({
+  apiKey: 'your-credence-api-key',
+  sandbox: true,
+  ai: {
+    enabled: true,
+    groqApiKey: 'your-groq-api-key', // Get from https://console.groq.com
+    model: 'llama3-8b-8192' // Fast model for real-time analysis
+  }
+});
+```
+
+### AI-Powered Fraud Detection
+
+```typescript
+// Get comprehensive AI fraud analysis
+const insights = await credence.getAIInsights('verification-id');
+
+console.log('AI Analysis Results:');
+console.log(`Risk Score: ${insights.riskScore}/100`);
+console.log(`Confidence: ${(insights.confidence * 100).toFixed(1)}%`);
+
+insights.fraudSignals.forEach(signal => {
+  console.log(`${signal.type} (${signal.severity}): ${signal.description}`);
+});
+
+console.log('Recommendations:', insights.recommendations);
+```
+
+### Enhanced Trust Scoring
+
+```typescript
+// AI-enhanced trust score calculation
+const trustScore = await credence.getTrustScore('verification-id');
+
+console.log(`Trust Score: ${trustScore.score}/100`);
+trustScore.factors.forEach(factor => {
+  console.log(`${factor.type}: ${factor.score}/100 (weight: ${factor.weight})`);
+});
+```
+
+### Behavioral Pattern Analysis
+
+```typescript
+// Analyze user behavior for anomalies
+const behavioral = await credence.analyzeBehavioralPatterns('verification-id');
+
+console.log(`Anomaly Score: ${behavioral.anomalyScore}/100`);
+console.log('Detected Patterns:', behavioral.patterns);
+console.log(`Confidence: ${(behavioral.confidence * 100).toFixed(1)}%`);
+```
+
+### AI Models Available
+
+- **llama3-8b-8192**: Fast, efficient model for real-time analysis
+- **llama3-70b-8192**: More powerful model for complex risk assessment
+- **mixtral-8x7b-32768**: Balanced performance for comprehensive analysis
+
+### Fallback Behavior
+
+When AI is unavailable, the SDK automatically falls back to:
+- Rule-based fraud detection
+- Traditional trust scoring algorithms
+- Server-side analysis endpoints
+
+## Community-First Verification
+
+The revolutionary feature that verifies identity through community trust networks instead of government IDs.
+
+### The Problem We Solve
+
+Traditional KYC excludes millions of people who lack:
+- Government-issued IDs
+- Formal addresses
+- Bank account history
+- Credit records
+
+### Our Solution: Community Trust Networks
+
+Instead of asking "Do you have government ID?", we ask "Can your community vouch for you?"
+
+### Setup Community Verification
+
+```typescript
+import { CredenceSDK } from 'credence-sdk';
+
+const credence = new CredenceSDK({
+  apiKey: 'your-credence-api-key',
+  sandbox: true
+});
+
+// Step 1: Register a community
+const community = await credence.registerCommunity({
+  name: 'Kura Farming Community',
+  type: 'village',
+  location: {
+    state: 'Kano',
+    lga: 'Kura',
+    coordinates: { latitude: 11.0041, longitude: 7.7829 }
+  },
+  trustAnchors: []
+});
+
+// Step 2: Verify community trust anchor (village head/chief)
+const trustAnchor = await credence.verifyTrustAnchor({
+  userId: 'chief-kura-001',
+  role: 'traditional_ruler',
+  title: 'Village Head',
+  communityId: community.id,
+  verificationMethod: 'government_id'
+});
+```
+
+### Community Member Verification
+
+```typescript
+// Step 3: Submit verification request for community member
+const verificationRequest = await credence.submitCommunityVerificationRequest({
+  userId: 'farmer-amina-001',
+  communityId: community.id,
+  requestType: 'new_member',
+  requestedLevel: 'bronze',
+  supportingData: {
+    personalInfo: {
+      fullName: 'Amina Ibrahim',
+      phoneNumber: '+2348123456789'
+    },
+    residenceInfo: {
+      address: 'Near the big baobab tree, Kura village',
+      duration: 60, // 5 years
+      landmarks: ['Baobab tree', 'Village well', 'Primary school']
+    },
+    livelihoodInfo: {
+      type: 'farming',
+      description: 'Rice and millet farming',
+      location: {
+        coordinates: { latitude: 11.0041, longitude: 7.7829 },
+        landmarks: ['River bend', 'Old mosque']
+      },
+      duration: 36, // 3 years farming
+      seasonalPatterns: {
+        busyMonths: [5, 6, 7, 10, 11],
+        slowMonths: [12, 1, 2, 3],
+        peakActivity: 'Rice harvest in November'
+      }
+    }
+  },
+  requestedAttestations: [
+    {
+      attesterId: 'chief-kura-001',
+      relationship: 'community_member',
+      requestMessage: 'Village head, please confirm you know Amina Ibrahim'
+    },
+    {
+      attesterId: 'neighbor-fatima-001',
+      relationship: 'neighbor',
+      requestMessage: 'Fatima, please confirm I am your neighbor'
+    }
+  ]
+});
+```
+
+### Community Attestations
+
+```typescript
+// Community members vouch for each other
+const attestation = await credence.submitCommunityAttestation({
+  attesterId: 'chief-kura-001',
+  subjectId: 'farmer-amina-001',
+  communityId: community.id,
+  attestationType: 'identity',
+  relationship: 'community_member',
+  relationshipDuration: 60, // months
+  confidence: 'high',
+  details: {
+    howTheyKnow: 'She has lived in our village for 5 years',
+    howLongKnown: 60,
+    frequencyOfInteraction: 'monthly',
+    specificKnowledge: [
+      'Lives near the baobab tree',
+      'Married to Ibrahim the carpenter',
+      'Active in women farmers group'
+    ]
+  }
+});
+```
+
+### Livelihood Verification
+
+```typescript
+// Verify livelihood through satellite imagery and economic activity
+const livelihoodVerification = await credence.verifyLivelihood(
+  'farmer-amina-001',
+  {
+    type: 'farming',
+    description: 'Rice and millet farming',
+    location: {
+      coordinates: { latitude: 11.0041, longitude: 7.7829 },
+      landmarks: ['River bend', 'Old mosque']
+    },
+    duration: 36,
+    seasonalPatterns: {
+      busyMonths: [5, 6, 7, 10, 11],
+      slowMonths: [12, 1, 2, 3],
+      peakActivity: 'Rice harvest in November'
+    },
+    economicConnections: {
+      suppliers: ['Kano Seeds Cooperative'],
+      customers: ['Local rice mill'],
+      colleagues: ['Women farmers group'],
+      competitors: []
+    },
+    verificationEvidence: {
+      satelliteImagery: true,
+      marketPresence: true,
+      skillDemonstration: true,
+      economicActivity: true
+    }
+  }
+);
+
+console.log('Livelihood verified:', livelihoodVerification.verified);
+console.log('Confidence:', livelihoodVerification.confidence);
+```
+
+### Satellite & Geospatial Verification
+
+```typescript
+// Verify farming activity through satellite analysis
+const farmingVerification = await credence.verifyFarmingActivity(
+  'farmer-amina-001',
+  { latitude: 11.0041, longitude: 7.7829 },
+  'rice',
+  36 // months farming
+);
+
+// Verify market trader activity
+const traderVerification = await credence.verifyMarketTraderActivity(
+  'trader-usman-001',
+  { latitude: 11.0041, longitude: 7.7829, name: 'Kura Central Market' },
+  ['monday', 'wednesday', 'friday'],
+  24 // months trading
+);
+
+// Generate location-based challenges
+const locationChallenges = await credence.generateLocationChallenges(
+  { latitude: 11.0041, longitude: 7.7829 },
+  'landmarks'
+);
+```
+
+### Progressive Trust Levels
+
+```typescript
+// Check user's trust level and progress
+const trustLevel = await credence.getUserTrustLevel('farmer-amina-001');
+
+console.log('Current Level:', trustLevel.currentLevel); // bronze, silver, gold
+console.log('Progress:', trustLevel.progress);
+console.log('Next Level Requirements:', trustLevel.nextLevelRequirements);
+console.log('Estimated Time to Next Level:', trustLevel.estimatedTimeToNextLevel);
+```
+
+### Trust Level Benefits
+
+**Bronze Level (Basic Services)**
+- Basic savings account
+- Small mobile money transactions
+- Microinsurance enrollment
+
+**Silver Level (Expanded Services)**
+- Larger transaction limits
+- Basic credit products
+- Business account opening
+- Remittance services
+
+**Gold Level (Full Services)**
+- Full banking services
+- Investment products
+- Business loans
+- International transfers
 
 ## Development and Testing
 

@@ -1,5 +1,5 @@
 import { EventManager } from '../src/events';
-import { EventType, CredenceEvent } from '../src/types';
+import { CredenceEvent } from '../src/types';
 
 describe('EventManager', () => {
   let eventManager: EventManager;
@@ -31,8 +31,8 @@ describe('EventManager', () => {
       onerror: null
     };
 
-    (global.WebSocket as jest.Mock).mockImplementation(() => mockWebSocket);
-    (global.EventSource as jest.Mock).mockImplementation(() => mockEventSource);
+    (global.WebSocket as any) = jest.fn().mockImplementation(() => mockWebSocket);
+    (global.EventSource as any) = jest.fn().mockImplementation(() => mockEventSource);
 
     eventManager = new EventManager('https://api.credence.xyz/v1', {
       'x-api-key': 'test-api-key'
@@ -185,7 +185,7 @@ describe('EventManager', () => {
       const callback = jest.fn();
       
       // Make WebSocket fail
-      (global.WebSocket as jest.Mock).mockImplementation(() => {
+      (global.WebSocket as any) = jest.fn().mockImplementation(() => {
         throw new Error('WebSocket not supported');
       });
       
@@ -202,7 +202,7 @@ describe('EventManager', () => {
       const callback = jest.fn();
       
       // Make WebSocket fail
-      (global.WebSocket as jest.Mock).mockImplementation(() => {
+      (global.WebSocket as any) = jest.fn().mockImplementation(() => {
         throw new Error('WebSocket not supported');
       });
       
@@ -221,7 +221,7 @@ describe('EventManager', () => {
       // Find the verification.updated event listener
       const addEventListenerCalls = mockEventSource.addEventListener.mock.calls;
       const verificationListener = addEventListenerCalls.find(
-        call => call[0] === 'verification.updated'
+        (call: any) => call[0] === 'verification.updated'
       );
       
       if (verificationListener) {

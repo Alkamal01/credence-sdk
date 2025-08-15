@@ -1,4 +1,5 @@
 import { CredenceError, CredenceErrorDetails } from './types';
+export { CredenceError } from './types';
 export declare const ERROR_CODES: {
     readonly INVALID_CONFIG: "INVALID_CONFIG";
     readonly INVALID_AUTH_MODE: "INVALID_AUTH_MODE";

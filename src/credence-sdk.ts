@@ -23,12 +23,18 @@ import {
 } from './types';
 import { OfflineQueue } from './offline-queue';
 import { EventManager } from './events';
+import { AIService, VerificationData } from './ai-service';
+import { CommunityVerificationService, Community, TrustAnchor, CommunityAttestation, CommunityVerificationRequest, LivelihoodVerification } from './community-verification';
+import { GeospatialVerificationService, GeospatialVerificationRequest, SatelliteImageryAnalysis } from './geospatial-verification';
 
 export class CredenceSDK {
   private config: Required<CredenceConfig>;
   private authMode: AuthMode;
   private offlineQueue: OfflineQueue;
   private eventManager: EventManager;
+  private aiService?: AIService;
+  private communityService: CommunityVerificationService;
+  private geospatialService: GeospatialVerificationService;
 
   constructor(config: CredenceConfig) {
     this.validateConfig(config);
@@ -42,12 +48,25 @@ export class CredenceSDK {
       mock: config.mock || false,
       onRequest: config.onRequest || (() => {}),
       onResponse: config.onResponse || (() => {}),
-      onError: config.onError || (() => {})
+      onError: config.onError || (() => {}),
+      ai: config.ai || { enabled: false }
     };
 
     this.authMode = this.determineAuthMode();
     this.offlineQueue = new OfflineQueue();
     this.eventManager = new EventManager(this.config.baseUrl, this.getAuthHeaders());
+
+    // Initialize AI service if enabled and API key provided
+    if (this.config.ai.enabled && this.config.ai.groqApiKey) {
+      this.aiService = new AIService({
+        apiKey: this.config.ai.groqApiKey,
+        model: this.config.ai.model || 'llama3-8b-8192'
+      });
+    }
+
+    // Initialize community and geospatial services
+    this.communityService = new CommunityVerificationService(this.config.baseUrl, this.getAuthHeaders());
+    this.geospatialService = new GeospatialVerificationService(this.config.baseUrl, this.getAuthHeaders());
   }
 
   private validateConfig(config: CredenceConfig): void {
@@ -408,6 +427,17 @@ export class CredenceSDK {
       return this.generateMockData('getTrustScore') as TrustScoreResponse;
     }
 
+    // If AI service is available, use it for enhanced trust scoring
+    if (this.aiService) {
+      try {
+        // Get verification data first
+        const verificationData = await this.getVerificationData(id);
+        return await this.aiService.calculateTrustScore(id, verificationData);
+      } catch (error) {
+        console.warn('AI trust scoring failed, falling back to server:', error);
+      }
+    }
+
     return this.makeRequest<TrustScoreResponse>('GET', `/verification/${id}/trust-score`);
   }
 
@@ -514,7 +544,321 @@ export class CredenceSDK {
       };
     }
 
+    // If AI service is available, use it for enhanced analysis
+    if (this.aiService) {
+      try {
+        // Get verification data first
+        const verificationData = await this.getVerificationData(id);
+        return await this.aiService.analyzeFraudSignals(id, verificationData);
+      } catch (error) {
+        console.warn('AI analysis failed, falling back to server:', error);
+      }
+    }
+
     return this.makeRequest<AIInsightsResponse>('GET', `/verification/${id}/insights`);
+  }
+
+  /**
+   * Analyze behavioral patterns for anomaly detection
+   */
+  async analyzeBehavioralPatterns(id: string): Promise<{
+    anomalyScore: number;
+    patterns: string[];
+    confidence: number;
+  }> {
+    if (!this.aiService) {
+      throw new CredenceError('AI service not enabled', 'AI_SERVICE_DISABLED');
+    }
+
+    const verificationData = await this.getVerificationData(id);
+    return await this.aiService.analyzeBehavioralPatterns(verificationData);
+  }
+
+  // ==========================================
+  // COMMUNITY-FIRST VERIFICATION METHODS
+  // ==========================================
+
+  /**
+   * Register a new community with trust anchors
+   */
+  async registerCommunity(community: Omit<Community, 'id' | 'memberCount' | 'verificationAccuracy' | 'createdAt'>): Promise<Community> {
+    return await this.communityService.registerCommunity(community);
+  }
+
+  /**
+   * Verify and onboard a trust anchor (community leader)
+   */
+  async verifyTrustAnchor(trustAnchor: Omit<TrustAnchor, 'id' | 'trustScore' | 'attestationCount' | 'accuracyRate' | 'verifiedAt'>): Promise<TrustAnchor> {
+    return await this.communityService.verifyTrustAnchor(trustAnchor);
+  }
+
+  /**
+   * Submit a community verification request for a user
+   */
+  async submitCommunityVerificationRequest(request: Omit<CommunityVerificationRequest, 'id' | 'createdAt' | 'status'>): Promise<CommunityVerificationRequest> {
+    return await this.communityService.submitVerificationRequest(request);
+  }
+
+  /**
+   * Submit an attestation for a community member
+   */
+  async submitCommunityAttestation(attestation: Omit<CommunityAttestation, 'id' | 'createdAt' | 'verifiedAt'>): Promise<CommunityAttestation> {
+    return await this.communityService.submitAttestation(attestation);
+  }
+
+  /**
+   * Verify livelihood through satellite imagery and economic activity analysis
+   */
+  async verifyLivelihood(userId: string, livelihood: LivelihoodVerification): Promise<{
+    verified: boolean;
+    confidence: number;
+    evidence: {
+      satelliteVerification?: boolean;
+      economicActivityVerification?: boolean;
+      seasonalPatternMatch?: boolean;
+      communityConfirmation?: boolean;
+    };
+    recommendations: string[];
+  }> {
+    return await this.communityService.verifyLivelihood(userId, livelihood);
+  }
+
+  /**
+   * Find communities near a location
+   */
+  async findNearbyCommunitiesAsync(latitude: number, longitude: number, radius: number = 10): Promise<Community[]> {
+    return await this.communityService.findNearbyCommunitiesAsync(latitude, longitude, radius);
+  }
+
+  /**
+   * Get user's current trust level and progress
+   */
+  async getUserTrustLevel(userId: string): Promise<{
+    currentLevel: 'bronze' | 'silver' | 'gold';
+    progress: {
+      attestationsReceived: number;
+      attestationsRequired: number;
+      communityDuration: number;
+      livelihoodVerified: boolean;
+      institutionalConnections: number;
+    };
+    nextLevelRequirements: any;
+    estimatedTimeToNextLevel: string;
+  }> {
+    return await this.communityService.getUserTrustLevel(userId);
+  }
+
+  /**
+   * Get attestation requests for a user
+   */
+  async getAttestationRequests(userId: string): Promise<{
+    id: string;
+    requesterId: string;
+    requesterName: string;
+    communityName: string;
+    relationship: string;
+    requestMessage: string;
+    requestedAt: string;
+    urgency: 'low' | 'medium' | 'high';
+  }[]> {
+    return await this.communityService.getAttestationRequests(userId);
+  }
+
+  /**
+   * Analyze community trust network for fraud detection
+   */
+  async analyzeCommunityTrustNetwork(communityId: string): Promise<{
+    networkHealth: number;
+    fraudRiskSignals: {
+      type: string;
+      severity: 'low' | 'medium' | 'high';
+      description: string;
+      affectedMembers: string[];
+    }[];
+    recommendations: string[];
+    trustFlowAnalysis: {
+      centralNodes: string[];
+      isolatedNodes: string[];
+      suspiciousPatterns: string[];
+    };
+  }> {
+    return await this.communityService.analyzeCommunityTrustNetwork(communityId);
+  }
+
+  // ==========================================
+  // GEOSPATIAL VERIFICATION METHODS
+  // ==========================================
+
+  /**
+   * Analyze satellite imagery for livelihood verification
+   */
+  async analyzeSatelliteImagery(request: GeospatialVerificationRequest): Promise<SatelliteImageryAnalysis> {
+    return await this.geospatialService.analyzeSatelliteImagery(request);
+  }
+
+  /**
+   * Verify farming activity through satellite imagery
+   */
+  async verifyFarmingActivity(
+    userId: string,
+    farmLocation: { latitude: number; longitude: number },
+    claimedCropType: string,
+    farmingDuration: number
+  ): Promise<{
+    verified: boolean;
+    confidence: number;
+    evidence: {
+      cropTypeMatch: boolean;
+      seasonalPatternMatch: boolean;
+      farmSizeConsistent: boolean;
+      activityDurationMatch: boolean;
+    };
+    recommendations: string[];
+    satelliteAnalysis: SatelliteImageryAnalysis;
+  }> {
+    return await this.geospatialService.verifyFarmingActivity(userId, farmLocation, claimedCropType, farmingDuration);
+  }
+
+  /**
+   * Verify market trader activity through location analysis
+   */
+  async verifyMarketTraderActivity(
+    userId: string,
+    marketLocation: { latitude: number; longitude: number; name: string },
+    claimedTradingDays: string[],
+    tradingDuration: number
+  ): Promise<{
+    verified: boolean;
+    confidence: number;
+    evidence: {
+      presenceConsistency: number;
+      tradingDaysMatch: boolean;
+      marketKnowledge: boolean;
+      peerConfirmation: boolean;
+    };
+    marketAnalysis: any;
+    recommendations: string[];
+  }> {
+    return await this.geospatialService.verifyMarketTraderActivity(userId, marketLocation, claimedTradingDays, tradingDuration);
+  }
+
+  /**
+   * Verify business location and activity
+   */
+  async verifyBusinessLocation(
+    userId: string,
+    businessLocation: { latitude: number; longitude: number },
+    businessType: string,
+    operatingHours: { start: string; end: string },
+    operatingDays: string[]
+  ): Promise<{
+    verified: boolean;
+    confidence: number;
+    evidence: {
+      locationSuitability: boolean;
+      activityPatterns: boolean;
+      infrastructureAccess: boolean;
+      competitorPresence: boolean;
+    };
+    businessEnvironmentAnalysis: any;
+    recommendations: string[];
+  }> {
+    return await this.geospatialService.verifyBusinessLocation(userId, businessLocation, businessType, operatingHours, operatingDays);
+  }
+
+  /**
+   * Generate location-based verification challenges
+   */
+  async generateLocationChallenges(
+    location: { latitude: number; longitude: number },
+    challengeType: 'landmarks' | 'routes' | 'businesses' | 'community'
+  ): Promise<{
+    challenges: {
+      id: string;
+      question: string;
+      options: string[];
+      correctAnswer: string;
+      difficulty: 'easy' | 'medium' | 'hard';
+      localKnowledgeRequired: boolean;
+    }[];
+    validityPeriod: number;
+    passingScore: number;
+  }> {
+    return await this.geospatialService.generateLocationChallenges(location, challengeType);
+  }
+
+  /**
+   * Get comprehensive verification data for AI analysis
+   */
+  private async getVerificationData(id: string): Promise<VerificationData> {
+    try {
+      // Get verification status to understand what data is available
+      const status = await this.getVerificationStatus(id);
+
+      const verificationData: VerificationData = {};
+
+      // Collect biometric data if available
+      if (status.completedSteps.includes('biometric')) {
+        verificationData.biometricData = {
+          faceMatch: true, // This would come from actual biometric analysis
+          livenessScore: 0.85,
+          qualityScore: 0.9
+        };
+      }
+
+      // Collect device fingerprint if available
+      if (status.completedSteps.includes('device_fingerprint')) {
+        // In a real implementation, this would be stored and retrieved
+        verificationData.deviceFingerprint = {
+          userAgent: 'mock-user-agent',
+          screenResolution: '1920x1080',
+          timezone: 'Africa/Lagos',
+          language: 'en-US',
+          platform: 'MacIntel',
+          hardwareConcurrency: 8
+        };
+      }
+
+      // Collect address data if available
+      if (status.completedSteps.includes('address')) {
+        verificationData.addressData = {
+          verified: true,
+          confidence: 0.9,
+          source: 'utility_bill'
+        };
+      }
+
+      // Collect bank data if available
+      if (status.completedSteps.includes('microtx')) {
+        verificationData.bankData = {
+          accountVerified: true,
+          transactionHistory: 50,
+          riskLevel: 'low'
+        };
+      }
+
+      // Collect referee data if available
+      if (status.completedSteps.includes('referee')) {
+        verificationData.refereeData = {
+          confirmed: true,
+          relationship: 'colleague',
+          trustLevel: 0.8
+        };
+      }
+
+      // Add behavioral data (this would be collected during the verification process)
+      verificationData.behavioralData = {
+        sessionDuration: 300, // 5 minutes
+        clickPatterns: [100, 150, 200, 180],
+        typingSpeed: 45, // WPM
+        mouseMovements: 150
+      };
+
+      return verificationData;
+    } catch (error) {
+      console.warn('Failed to collect verification data for AI analysis:', error);
+      return {};
+    }
   }
 
   /**

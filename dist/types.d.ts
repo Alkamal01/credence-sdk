@@ -12,6 +12,11 @@ export interface CredenceConfig {
     onRequest?: (config: RequestConfig) => void | Promise<void>;
     onResponse?: (response: Response) => void | Promise<void>;
     onError?: (error: CredenceError) => void | Promise<void>;
+    ai?: {
+        groqApiKey?: string;
+        model?: string;
+        enabled?: boolean;
+    };
 }
 export interface RequestConfig {
     url: string;
@@ -20,7 +25,7 @@ export interface RequestConfig {
     body?: string;
 }
 export type AuthMode = 'server' | 'client';
-export type RulesProfile = 'banking' | 'marketplace' | 'micro-lending';
+export type RulesProfile = 'banking' | 'marketplace' | 'micro-lending' | 'community-first';
 export type BiometricType = 'selfie' | 'liveness' | 'voice' | 'fingerprint';
 export interface CredenceErrorDetails {
     field?: string;

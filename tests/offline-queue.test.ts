@@ -22,8 +22,8 @@ describe('OfflineQueue', () => {
         retryCount: 0,
         maxRetries: 3
       });
-      expect(actions[0].id).toBeDefined();
-      expect(actions[0].timestamp).toBeDefined();
+      expect(actions[0]?.id).toBeDefined();
+      expect(actions[0]?.timestamp).toBeDefined();
     });
 
     it('should get empty queue initially', async () => {

@@ -1,5 +1,5 @@
 import { CredenceSDK } from '../src/credence-sdk';
-import { CredenceError, ERROR_CODES } from '../src/errors';
+import { CredenceError } from '../src/errors';
 
 describe('CredenceSDK', () => {
   const mockFetch = fetch as jest.Mock;
